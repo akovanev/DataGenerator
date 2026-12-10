@@ -3,15 +3,16 @@ using Akov.DataGenerator.Core;
 namespace Akov.DataGenerator.Generators;
 
 /// <summary>
-/// A factory class that creates instances of <see cref="GeneratorBase"/> based on the provided property type.
+/// A factory class that provides instances of <see cref="GeneratorBase"/> based on the provided property type.
 /// </summary>
 public class GeneratorFactory : IGeneratorFactory
 {
+    private static readonly EnumGenerator EnumGenerator = new();
+    private Dictionary<string, GeneratorBase>? _mapping;
+
     /// <summary>
     /// Retrieves a generator instance based on the provided property.
     /// </summary>
-    /// <param name="property">The property for which a generator is to be created.</param>
-    /// <returns>An instance of <see cref="GeneratorBase"/> for the given property.</returns>
     /// <exception cref="NotSupportedException">Thrown if no generator is available for the specified property type.</exception>
     public GeneratorBase Get(Property property)
     {
@@ -19,30 +20,39 @@ public class GeneratorFactory : IGeneratorFactory
             return property.CustomGenerator;
 
         if (property.Type.IsEnum)
-            return new EnumGenerator();
+            return EnumGenerator;
 
-        var generatorDictionary = GetGeneratorsMapping();
+        var mapping = _mapping ??= GetGeneratorsMapping();
 
-        return generatorDictionary.TryGetValue(property.Type.Name, out var value)
+        return mapping.TryGetValue(property.Type.Name, out var value)
             ? value
-            : throw new NotSupportedException($"Generator for {property.Type.Name} is not implemented yet");
+            : throw new NotSupportedException(
+                $"Generator for {property.Type.Name} ({property.OwnerName}.{property.Name}) is not implemented yet. " +
+                "Use UseGenerator() or Ignore() for this property.");
     }
 
     /// <summary>
     /// Provides a dictionary mapping type names to their corresponding generators.
+    /// The mapping is requested once per factory instance.
     /// </summary>
-    /// <returns>A dictionary mapping property type names to <see cref="GeneratorBase"/> instances.</returns>
     protected virtual Dictionary<string, GeneratorBase> GetGeneratorsMapping()
         => new()
         {
             {nameof(Boolean), new BooleanGenerator()},
-            {nameof(Decimal), new DecimalGenerator()},
-            {nameof(Double), new DoubleGenerator()},
-            {nameof(DateTime), new DatetimeGenerator()},
-            {nameof(DateTimeOffset), new DateTimeOffsetGenerator()},
-            {nameof(Guid), new GuidGenerator()},
+            {nameof(Byte), new ByteGenerator()},
+            {nameof(Int16), new ShortGenerator()},
             {nameof(Int32), new IntGenerator()},
             {nameof(Int64), new LongGenerator()},
+            {nameof(Single), new FloatGenerator()},
+            {nameof(Double), new DoubleGenerator()},
+            {nameof(Decimal), new DecimalGenerator()},
+            {nameof(DateTime), new DatetimeGenerator()},
+            {nameof(DateTimeOffset), new DateTimeOffsetGenerator()},
+#if NET6_0_OR_GREATER
+            {nameof(DateOnly), new DateOnlyGenerator()},
+#endif
+            {nameof(TimeSpan), new TimeSpanGenerator()},
+            {nameof(Guid), new GuidGenerator()},
             {nameof(String), new StringGenerator()},
         };
 }

@@ -1,16 +1,38 @@
-using Akov.DataGenerator.Core;
-
 namespace Akov.DataGenerator.Randoms;
 
 /// <summary>
-/// Defines the contract for a factory that provides or creates a <see cref="Random"/> instance.
+/// Creates the <see cref="Random"/> used by one generation call.
 /// </summary>
 public interface IRandomFactory
 {
     /// <summary>
-    /// Retrieves an existing <see cref="Random"/> instance or creates a new one based on the given property.
+    /// Creates a random instance for the seed. The same seed must produce the same sequence.
     /// </summary>
-    /// <param name="property">The property associated with the random instance to be retrieved or created.</param>
-    /// <returns>A <see cref="Random"/> instance.</returns>
-    Random GetOrCreate(Property property);
+    Random Create(int seed);
+}
+
+internal sealed class SeededRandomFactory : IRandomFactory
+{
+    // new Random(seed) keeps the same algorithm across .NET versions, which makes seeded output portable.
+    public Random Create(int seed) => new(seed);
+}
+
+internal static class SeedMixer
+{
+    public static int NewSeed() => Guid.NewGuid().GetHashCode() & int.MaxValue;
+
+    /// <summary>
+    /// Derives the seed of the n-th generation call from the generator seed (SplitMix64 finalizer).
+    /// </summary>
+    public static int Derive(int seed, long index)
+    {
+        unchecked
+        {
+            ulong z = (ulong)(uint)seed + ((ulong)index + 1) * 0x9E3779B97F4A7C15UL;
+            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+            z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+            z ^= z >> 31;
+            return (int)(z & int.MaxValue);
+        }
+    }
 }

@@ -16,6 +16,16 @@ public static class ValueRules
     public const string MaxValue = nameof(MaxValue);
 
     /// <summary>
+    /// Represents the minimum number of elements in a collection.
+    /// </summary>
+    public const string MinCount = nameof(MinCount);
+
+    /// <summary>
+    /// Represents the maximum number of elements in a collection (inclusive).
+    /// </summary>
+    public const string MaxCount = nameof(MaxCount);
+
+    /// <summary>
     /// Represents the minimum allowed date value.
     /// </summary>
     public const string MinDateValue = nameof(MinDateValue);

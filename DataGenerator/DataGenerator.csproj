@@ -1,16 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <TargetFrameworks>netstandard2.1;net6.0;net8.0;net9.0;net10.0</TargetFrameworks>
+        <TargetFrameworks>netstandard2.1;net6.0;net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
         <ImplicitUsings>enable</ImplicitUsings>
         <AssemblyName>Akov.DataGenerator</AssemblyName>
         <RootNamespace>Akov.DataGenerator</RootNamespace>
         <Nullable>enable</Nullable>
         <Authors>Oleksandr Kovanev</Authors>
         <Description>
-            Generates random test data with a variety of built-in generators.
-            Supports calculated properties, flexible string generation, and allows for custom property generation.
-            Provides the ability to decorate the generated output with custom logic.
+            Deterministic test data generator for .NET. The same seed and scheme always produce the same data.
+            Schemes are written with a fluent API or as JSON, so they can be authored and reviewed by people and AI agents alike.
+            Mixes deliberate dirty data into the output: nulls, edge-case packs (boundaries, unicode, injection strings, malformed dates)
+            and custom rules, and reports which rule fired where. Includes a source generator for reflection-free object creation.
         </Description>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <PackageProjectUrl>https://github.com/akovanev/DataGenerator/</PackageProjectUrl>
@@ -18,12 +19,12 @@
         <RepositoryUrl>https://github.com/akovanev/DataGenerator.git</RepositoryUrl>
         <Copyright>Oleksandr Kovanev</Copyright>
         <Company />
-        <PackageTags>Data Generator;Flexible Strings;Calculated Properties;Custom Generation;Decorator Support;Fluent</PackageTags>
+        <PackageTags>Data Generator;Test Data;Deterministic;Seed;Edge Cases;Fuzzing;JSON Scheme;Source Generator;Fluent;AI</PackageTags>
         <PackageIcon>dg.png</PackageIcon>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <PackageIconUrl />
         <NeutralLanguage>en</NeutralLanguage>
-        <Version>2.2.0</Version>
+        <Version>3.0.0</Version>
         <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
         <LangVersion>latestmajor</LangVersion>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -49,10 +50,18 @@
       <EmbeddedResource Include="Resources\Verbs.txt" />
     </ItemGroup>
 
+    <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.1'">
+      <PackageReference Include="System.Text.Json" Version="8.0.5" />
+    </ItemGroup>
+
+    <!-- The source generator ships inside this package. -->
     <ItemGroup>
-      <None Update="lastnames.txt">
-        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      </None>
+      <ProjectReference Include="..\DataGenerator.SourceGenerator\DataGenerator.SourceGenerator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+      <None Include="..\DataGenerator.SourceGenerator\bin\$(Configuration)\netstandard2.0\Akov.DataGenerator.SourceGenerator.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <InternalsVisibleTo Include="Akov.DataGenerator.Tests" />
     </ItemGroup>
 
 </Project>

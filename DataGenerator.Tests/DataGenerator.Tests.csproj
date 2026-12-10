@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFrameworks>net8.0;net10.0;net11.0</TargetFrameworks>
+        <!-- Lets the net8.0 build of the tests run where only a newer runtime is installed. -->
+        <RollForward>Major</RollForward>
+        <LangVersion>latest</LangVersion>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <AssemblyName>Akov.DataGenerator.Tests</AssemblyName>
+        <RootNamespace>Akov.DataGenerator.Tests</RootNamespace>
+        <IsPackable>false</IsPackable>
+        <IsTestProject>true</IsTestProject>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+        <PackageReference Include="xunit" Version="2.9.2" />
+        <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\DataGenerator\DataGenerator.csproj" />
+        <ProjectReference Include="..\DataGenerator.Ai\DataGenerator.Ai.csproj" />
+        <ProjectReference Include="..\DataGenerator.Tool\DataGenerator.Tool.csproj" />
+        <!-- Referenced twice on purpose: as an analyzer so it runs on the test models, and as a library so it can be driven directly. -->
+        <ProjectReference Include="..\DataGenerator.SourceGenerator\DataGenerator.SourceGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <None Update="TestData\*.txt" CopyToOutputDirectory="PreserveNewest" />
+        <Using Include="Xunit" />
+    </ItemGroup>
+
+</Project>

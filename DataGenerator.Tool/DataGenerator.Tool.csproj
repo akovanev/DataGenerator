@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFrameworks>net8.0;net10.0;net11.0</TargetFrameworks>
+        <RollForward>Major</RollForward>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <AssemblyName>datagen</AssemblyName>
+        <RootNamespace>Akov.DataGenerator.Tool</RootNamespace>
+        <PackAsTool>true</PackAsTool>
+        <ToolCommandName>datagen</ToolCommandName>
+        <PackageId>Akov.DataGenerator.Tool</PackageId>
+        <Authors>Oleksandr Kovanev</Authors>
+        <Description>
+            Command line tool and MCP server for Akov.DataGenerator. Generates deterministic test data
+            as JSON, CSV or SQL from a JSON scheme, for people and for AI agents.
+        </Description>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <PackageProjectUrl>https://github.com/akovanev/DataGenerator/</PackageProjectUrl>
+        <RepositoryType>git</RepositoryType>
+        <RepositoryUrl>https://github.com/akovanev/DataGenerator.git</RepositoryUrl>
+        <Copyright>Oleksandr Kovanev</Copyright>
+        <PackageTags>Data Generator;Test Data;CLI;MCP;AI</PackageTags>
+        <Version>3.0.0</Version>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\DataGenerator\DataGenerator.csproj" />
+        <EmbeddedResource Include="..\llms.txt" LogicalName="llms.txt" />
+        <InternalsVisibleTo Include="Akov.DataGenerator.Tests" />
+    </ItemGroup>
+
+</Project>

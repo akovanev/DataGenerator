@@ -4,15 +4,13 @@ namespace Akov.DataGenerator.Utilities;
 
 internal static class NullableTypeChecker
 {
-#if NET5_0_OR_GREATER
-    private static readonly NullabilityInfoContext NullabilityContext = new();
-#endif
-
     public static bool IsNullableReferenceType(PropertyInfo property)
     {
-#if NET5_0_OR_GREATER
-        var nullabilityInfo = NullabilityContext.Create(property);
-        return nullabilityInfo.WriteState == NullabilityState.Nullable;
+#if NET6_0_OR_GREATER
+        // NullabilityInfoContext is not thread-safe, so a new one is used per call. Results are cached by the callers.
+        var nullabilityInfo = new NullabilityInfoContext().Create(property);
+        return nullabilityInfo.WriteState == NullabilityState.Nullable
+               || (!property.CanWrite && nullabilityInfo.ReadState == NullabilityState.Nullable);
 #else
         return true;
 #endif

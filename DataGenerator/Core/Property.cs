@@ -1,8 +1,8 @@
-using System.Linq.Expressions;
 using System.Reflection;
 using Akov.DataGenerator.Core.Constants;
 using Akov.DataGenerator.Core.GenerationRules;
 using Akov.DataGenerator.Generators;
+using Akov.DataGenerator.Metadata;
 using Akov.DataGenerator.Utilities;
 
 namespace Akov.DataGenerator.Core;
@@ -10,17 +10,25 @@ namespace Akov.DataGenerator.Core;
 /// <summary>
 /// Represents metadata about a property, including its type, nullability, and generation rules.
 /// </summary>
-public record Property
+public sealed class Property
 {
-    private Property(string propertyName, Type propertyType, bool isNullable, Type parentType)
+    private readonly Dictionary<string, object?> _valueRules = new(DefaultValues.Values!);
+    private readonly HashSet<string> _explicitRules = new();
+    private readonly List<GenerationRule> _generationRules = [];
+    private readonly List<GenerationRule> _elementRules = [];
+    private Property? _elementProperty;
+    private GeneratorBase? _customGenerator;
+    private CollectionShape? _collection;
+
+    private Property(string propertyName, Type propertyType, bool isNullable, Type parentType, string? ownerName = null)
     {
         Name = propertyName;
         Type = propertyType;
         IsNullable = isNullable;
         ParentType = parentType;
+        OwnerName = ownerName ?? parentType.Name;
         IsBulk = propertyType.IsEnumerableExceptString();
         IsObject = propertyType.IsClassExceptString();
-        Id = Guid.NewGuid();
     }
 
     /// <summary>
@@ -29,7 +37,7 @@ public record Property
     public string Name { get; }
 
     /// <summary>
-    /// Gets the type of the property.
+    /// Gets the type of the property. For <c>T?</c> value types this is the underlying type.
     /// </summary>
     public Type Type { get; }
 
@@ -37,6 +45,11 @@ public record Property
     /// Gets the type of the parent class that defines this property.
     /// </summary>
     public Type ParentType { get; }
+
+    /// <summary>
+    /// Gets the name of the owner: the parent type name, or the scheme type name for schema-only types.
+    /// </summary>
+    public string OwnerName { get; }
 
     /// <summary>
     /// Gets a value indicating whether the property is nullable.
@@ -61,61 +74,81 @@ public record Property
     /// <summary>
     /// Gets or sets a custom generator used to generate values for this property.
     /// </summary>
-    public GeneratorBase? CustomGenerator { get; set; }
+    public GeneratorBase? CustomGenerator
+    {
+        get => _customGenerator;
+        set
+        {
+            _customGenerator = value;
+            _elementProperty = null;
+        }
+    }
 
     /// <summary>
-    /// Gets a list of additional rules that define how values should be generated based on probability,  
-    /// supplementing the main generation logic.
+    /// Gets the rules that replace the default generation logic with a given probability.
     /// </summary>
-    public List<GenerationRule> GenerationRules { get; } = [];
+    public IReadOnlyList<GenerationRule> GenerationRules => _generationRules;
 
-    internal Expression<Func<object, object?>>? Constructor { get; set; }
+    /// <summary>
+    /// Gets the rules applied to each element when the property is a collection.
+    /// </summary>
+    public IReadOnlyList<GenerationRule> ElementRules => _elementRules;
+
+    internal Func<object, GenerationContext, object?>? Constructor { get; set; }
     internal Func<object?, object?>? Decorator { get; set; }
-    private Guid Id { get; }
-    private Dictionary<string, object?> ValueRules { get; } = new(DefaultValues.Values!);
+    internal IReadOnlyCollection<string> ExplicitRules => _explicitRules;
+    internal PropertyAccessor? Accessor { get; private set; }
 
     /// <summary>
     /// Creates a <see cref="Property"/> instance from reflection metadata.
     /// </summary>
-    /// <param name="propertyInfo">The reflection metadata of the property.</param>
-    /// <returns>A new <see cref="Property"/> instance.</returns>
-    /// <exception cref="ArgumentNullException">
-    /// Thrown if the declaring type of <paramref name="propertyInfo"/> is null.
-    /// </exception>
     public static Property CreateProperty(PropertyInfo propertyInfo)
     {
-        if(propertyInfo.DeclaringType is null)
+        if (propertyInfo.DeclaringType is null)
             throw new ArgumentNullException(nameof(propertyInfo), $"Declaring type is null for {propertyInfo.Name}");
-        
-        var type = propertyInfo.PropertyType;
-        bool isNullable;
 
-        if (propertyInfo.PropertyType.IsClass)
-        {
-            isNullable = NullableTypeChecker.IsNullableReferenceType(propertyInfo);
-        }
-        else
-        {
-            (type, isNullable) = propertyInfo.PropertyType.GetTypeOrNullableType();
-        }
-        
-        return new Property(propertyInfo.Name, type, isNullable, propertyInfo.DeclaringType);
+        bool isNullable = propertyInfo.PropertyType.IsValueType
+            ? Nullable.GetUnderlyingType(propertyInfo.PropertyType) is not null
+            : NullableTypeChecker.IsNullableReferenceType(propertyInfo);
+
+        return Create(propertyInfo.Name, propertyInfo.PropertyType, isNullable, propertyInfo.DeclaringType);
     }
 
     /// <summary>
     /// Creates a new <see cref="Property"/> instance for an element type in a collection.
     /// </summary>
-    /// <param name="property">The original property representing a collection.</param>
-    /// <param name="elementType">The type of elements in the collection.</param>
-    /// <returns>A new <see cref="Property"/> instance representing the element type.</returns>
     public static Property CreateElementTypeProperty(Property property, Type elementType)
     {
-        var (type, _) = elementType.GetTypeOrNullableType();
-        return new Property(property.Name, type, false, property.ParentType)
+        var (type, isNullable) = elementType.GetTypeOrNullableType();
+        var element = new Property(property.Name, type, isNullable, property.ParentType, property.OwnerName)
         {
             CustomGenerator = property.CustomGenerator,
             SkipGeneration = property.SkipGeneration
         };
+
+        // Count describes the collection itself; everything else describes its elements.
+        foreach (var rule in property._explicitRules)
+        {
+            if (rule is ValueRules.MinCount or ValueRules.MaxCount)
+                continue;
+            element.SetValueRule(rule, property._valueRules[rule]);
+        }
+
+        element._generationRules.AddRange(property._elementRules);
+        return element;
+    }
+
+    internal static Property Create(string name, Type declaredType, bool isNullable, Type parentType, string? ownerName = null)
+    {
+        var (type, isNullableValueType) = declaredType.GetTypeOrNullableType();
+        return new Property(name, type, isNullable || isNullableValueType, parentType, ownerName);
+    }
+
+    internal static Property Create(PropertyAccessor accessor, Type parentType)
+    {
+        var property = Create(accessor.Name, accessor.Type, accessor.IsNullable, parentType);
+        property.Accessor = accessor;
+        return property;
     }
 
     /// <summary>
@@ -125,7 +158,7 @@ public record Property
     /// <returns>The value of the rule if it exists; otherwise, <c>null</c>.</returns>
     public object? GetValueRule(string name)
     {
-        ValueRules.TryGetValue(name, out var value);
+        _valueRules.TryGetValue(name, out var value);
         return value;
     }
 
@@ -135,5 +168,54 @@ public record Property
     /// <param name="name">The name of the rule.</param>
     /// <param name="value">The value to set.</param>
     public void SetValueRule(string name, object? value)
-        => ValueRules[name] = value;
+    {
+        _valueRules[name] = value;
+        _explicitRules.Add(name);
+        _elementProperty = null;
+    }
+
+    /// <summary>
+    /// Returns true when the rule was set explicitly rather than taken from <see cref="DefaultValues"/>.
+    /// </summary>
+    public bool HasExplicitRule(string name) => _explicitRules.Contains(name);
+
+    /// <summary>
+    /// Adds a generation rule. The sum of all rule probabilities must not exceed 1.
+    /// </summary>
+    public void AddGenerationRule(GenerationRule rule) => AddRule(_generationRules, rule);
+
+    /// <summary>
+    /// Adds a generation rule applied to each element of a collection property.
+    /// </summary>
+    public void AddElementRule(GenerationRule rule)
+    {
+        AddRule(_elementRules, rule);
+        _elementProperty = null;
+    }
+
+    internal void RemoveRules(Predicate<GenerationRule> match)
+    {
+        _generationRules.RemoveAll(match);
+        _elementRules.RemoveAll(match);
+        _elementProperty = null;
+    }
+
+    internal Property GetElementProperty()
+        => _elementProperty ??= CreateElementTypeProperty(this, GetCollectionShape().ElementType);
+
+    internal CollectionShape GetCollectionShape()
+        => _collection ??= Accessor?.ElementType is not null && Accessor.CollectionFactory is not null
+            ? new CollectionShape(Accessor.ElementType, Accessor.CollectionFactory)
+            : CollectionShape.FromReflection(this);
+
+    private void AddRule(List<GenerationRule> rules, GenerationRule rule)
+    {
+        if (rule.Probability is < 0 or > 1 || double.IsNaN(rule.Probability))
+            throw new ArgumentException($"Probability of rule '{rule.RuleName}' should not be less than zero or greater than 1.");
+
+        if (rules.Sum(r => r.Probability) + rule.Probability > 1 + 1e-9)
+            throw new ArgumentException($"Sum of all rule probabilities for property {OwnerName}.{Name} should not be greater than 1.");
+
+        rules.Add(rule);
+    }
 }
