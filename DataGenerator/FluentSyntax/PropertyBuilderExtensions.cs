@@ -1,5 +1,5 @@
 using Akov.DataGenerator.Core.Constants;
-using Akov.DataGenerator.Generators;
+using Akov.DataGenerator.Core;
 
 namespace Akov.DataGenerator.FluentSyntax;
 
@@ -17,7 +17,7 @@ public static class PropertyBuilderExtensions
     /// <param name="max">The maximum length for a collection property.</param>
     /// <returns>The current <see cref="PropertyBuilder{T}"/> instance for method chaining.</returns>
     public static PropertyBuilder<T> Count<T>(this PropertyBuilder<T> propertyBuilder, int max)
-        => Range(propertyBuilder, max: max);
+        => Count(propertyBuilder, 0, max);
 
     /// <summary>
     /// Specifies a range of lengths for a collection property.
@@ -28,7 +28,14 @@ public static class PropertyBuilderExtensions
     /// <param name="max">The maximum length value for a collection property.</param>
     /// <returns>The current <see cref="PropertyBuilder{T}"/> instance for method chaining.</returns>
     public static PropertyBuilder<T> Count<T>(this PropertyBuilder<T> propertyBuilder, int min, int max)
-        => Range(propertyBuilder, min, max);
+    {
+        if (min < 0 || max < min)
+            throw new ArgumentException("Count requires 0 <= min <= max.");
+
+        propertyBuilder.ValueRule(ValueRules.MinCount, min);
+        propertyBuilder.ValueRule(ValueRules.MaxCount, max);
+        return propertyBuilder;
+    }
 
     /// <summary>
     /// Specifies the maximum length for a string property.
@@ -66,7 +73,8 @@ public static class PropertyBuilderExtensions
         => Range(propertyBuilder, min: 0, max: max);
 
     /// <summary>
-    /// Specifies a range for the property.
+    /// Specifies a range for the property. Both bounds are inclusive for integral types.
+    /// For a collection property the range applies to its elements; use Count for the number of elements.
     /// </summary>
     /// <typeparam name="T">The type that owns the property being configured.</typeparam>
     /// <param name="propertyBuilder">The <see cref="PropertyBuilder{T}"/> instance for the property.</param>
@@ -76,7 +84,7 @@ public static class PropertyBuilderExtensions
     public static PropertyBuilder<T> Range<T>(this PropertyBuilder<T> propertyBuilder, double min, double max)
     {
         propertyBuilder.ValueRule(ValueRules.MinValue, min);
-        propertyBuilder.ValueRule(ValueRules.MaxValue, max + 1);
+        propertyBuilder.ValueRule(ValueRules.MaxValue, max);
         return propertyBuilder;
     }
 
@@ -133,8 +141,7 @@ public static class PropertyBuilderExtensions
     /// <returns>The updated <see cref="PropertyBuilder{T}"/> instance.</returns>
     public static PropertyBuilder<T> FromCollection<T>(this PropertyBuilder<T> propertyBuilder, IEnumerable<object> collection)
     {
-        propertyBuilder.ValueRule(ValueRules.Set, collection);
-        propertyBuilder.UseGenerator(new SetGenerator());
+        propertyBuilder.Configure(property => PropertyConfigurator.FromCollection(property, collection));
         return propertyBuilder;
     }
 }

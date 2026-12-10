@@ -11,10 +11,10 @@ internal static class TypeExtensions
             ? (type, false)
             : (underlyingType, true);
     }
-    
+
     public static bool IsClassExceptString(this Type type)
         => type != typeof(string) && type.IsClass;
 
     public static bool IsEnumerableExceptString(this Type type)
-        => type != typeof(string) && type.GetInterface(nameof(IEnumerable)) is not null;
+        => type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type);
 }

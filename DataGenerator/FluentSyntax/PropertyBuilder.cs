@@ -1,8 +1,8 @@
 using System.Linq.Expressions;
 using Akov.DataGenerator.Core;
 using Akov.DataGenerator.Core.GenerationRules;
+using Akov.DataGenerator.EdgeCases;
 using Akov.DataGenerator.Generators;
-using Akov.DataGenerator.Utilities;
 
 namespace Akov.DataGenerator.FluentSyntax;
 
@@ -18,17 +18,12 @@ public class PropertyBuilder<T>(TypeBuilder<T> parent, Property property)
     /// <summary>
     /// Retrieves a <see cref="PropertyBuilder{T}"/> for another property of the same type.
     /// </summary>
-    /// <typeparam name="TProperty">The type of the property being configured.</typeparam>
-    /// <param name="expression">An expression selecting the property.</param>
-    /// <returns>A <see cref="PropertyBuilder{T}"/> for the selected property.</returns>
     public PropertyBuilder<T> Property<TProperty>(Expression<Func<T, TProperty>> expression)
         => _parent.Property(expression);
+
     /// <summary>
     /// Excludes the specified property from processing.
     /// </summary>
-    /// <typeparam name="TProperty">The type of the property to ignore.</typeparam>
-    /// <param name="expression">An expression identifying the property to ignore.</param>
-    /// <returns>The current <see cref="TypeBuilder{T}"/> instance for method chaining.</returns>
     public TypeBuilder<T> Ignore<TProperty>(Expression<Func<T, TProperty>> expression)
         => _parent.Ignore(expression);
 
@@ -36,33 +31,38 @@ public class PropertyBuilder<T>(TypeBuilder<T> parent, Property property)
     /// Assigns a custom generator to this property and optionally configures its settings.
     /// </summary>
     /// <param name="generator">The generator instance to use.</param>
-    /// <param name="settings">Optional settings for the generator.</param>
-    /// <returns>The current <see cref="PropertyBuilder{T}"/> instance for method chaining.</returns>
+    /// <param name="settings">Optional settings for the generator, stored as a value rule named after the generator type.</param>
     public PropertyBuilder<T> UseGenerator(GeneratorBase generator, object? settings = null)
     {
         _property.CustomGenerator = generator;
-        _property.SetValueRule(generator.GetType().Name, settings);
+        if (settings is not null)
+            _property.SetValueRule(generator.GetType().Name, settings);
         return this;
     }
 
     /// <summary>
-    /// Defines a construction rule for this property using a provided expression.
+    /// Calculates the property from the other, already generated, properties of the same object.
     /// </summary>
-    /// <param name="expression">The expression defining how the property should be constructed.</param>
-    /// <returns>The current <see cref="PropertyBuilder{T}"/> instance for method chaining.</returns>
-    public PropertyBuilder<T> Construct(Expression<Func<T, object?>> expression)
+    public PropertyBuilder<T> Construct(Func<T, object?> construct)
     {
-        _property.Constructor = expression.ConvertExpressionReturningNullableObject();
+        _property.Constructor = (obj, _) => construct((T)obj);
         return this;
     }
 
     /// <summary>
-    /// Sets a decorator for the property using the provided expression.
-    /// The decorator will be applied to the generated value of the property.
+    /// Calculates the property from the other properties of the same object, with access to the seeded random
+    /// and templates through the <see cref="GenerationContext"/>.
     /// </summary>
-    /// <typeparam name="T">The type of the object that the property belongs to.</typeparam>
-    /// <param name="decorator">The decorator. It should return a value of type <c>object?</c>, allowing null values.</param>
-    /// <returns>The current <see cref="PropertyBuilder{T}"/> instance, allowing for method chaining.</returns>
+    public PropertyBuilder<T> Construct(Func<T, GenerationContext, object?> construct)
+    {
+        _property.Constructor = (obj, context) => construct((T)obj, context);
+        return this;
+    }
+
+    /// <summary>
+    /// Sets a decorator that is applied to the generated value of the property.
+    /// </summary>
+    /// <param name="decorator">The decorator. It receives and returns a value of type <c>object?</c>, allowing null values.</param>
     public PropertyBuilder<T> Decorate(Func<object?, object?> decorator)
     {
         _property.Decorator = decorator;
@@ -73,23 +73,33 @@ public class PropertyBuilder<T>(TypeBuilder<T> parent, Property property)
     /// Specifies that the property can be assigned null values with the given probability.
     /// </summary>
     /// <param name="probability">The probability (between 0 and 1) of the property being null.</param>
-    /// <returns>The current <see cref="PropertyBuilder{T}"/> instance for method chaining.</returns>
     /// <exception cref="InvalidOperationException">Thrown if the property is not nullable.</exception>
     public PropertyBuilder<T> Nullable(double probability)
-        => GenerationRule(InternalRuleNames.WithNulls, probability, _ =>
-        {
-            if (!_property.IsNullable)
-                throw new InvalidOperationException($"Property {_property.Name} should be nullable.");
+    {
+        PropertyConfigurator.Nullable(_property, probability);
+        return this;
+    }
 
-            return null;
-        });
+    /// <summary>
+    /// Mixes awkward values from the edge-case packs into the property with the given total probability.
+    /// For a collection property the values replace individual elements.
+    /// </summary>
+    /// <param name="probability">The total probability of an edge case, split evenly between the packs.</param>
+    /// <param name="packs">The packs to use. When empty, every built-in pack that applies to the property type is used.</param>
+    /// <exception cref="ArgumentException">Thrown if a pack has no values for the property type.</exception>
+    public PropertyBuilder<T> EdgeCases(double probability, params EdgeCasePack[] packs)
+    {
+        PropertyConfigurator.EdgeCases(_property, probability, packs);
+        return this;
+    }
+
+    internal void Configure(Action<Property> configure) => configure(_property);
 
     /// <summary>
     /// Sets a custom value rule for the property.
     /// </summary>
     /// <param name="rule">The name of the rule.</param>
     /// <param name="settings">The settings associated with the rule.</param>
-    /// <returns>The current <see cref="PropertyBuilder{T}"/> instance for method chaining.</returns>
     public PropertyBuilder<T> ValueRule(string rule, object settings)
     {
         _property.SetValueRule(rule, settings);
@@ -99,25 +109,21 @@ public class PropertyBuilder<T>(TypeBuilder<T> parent, Property property)
     /// <summary>
     /// Adds a generation rule to the property with the specified name, probability, and result function.
     /// </summary>
-    /// <param name="ruleName">
-    /// The name of the generation rule to be applied to the property.
-    /// </param>
+    /// <param name="ruleName">The name of the generation rule, reported when the rule fires.</param>
     /// <param name="probability">
     /// The probability associated with this generation rule. The sum of all rule probabilities should not exceed 1.
     /// </param>
-    /// <param name="getResult">
-    /// A function that generates the result based on the property when the rule is applied.
-    /// </param>
-    /// <returns>
-    /// The current <see cref="PropertyBuilder{T}"/> instance, allowing for method chaining.
-    /// </returns>
-    /// <remarks>
-    /// This method allows you to define how values should be generated for the property based on a given rule and probability.
-    /// </remarks>
+    /// <param name="getResult">A function that generates the result when the rule is applied.</param>
     public PropertyBuilder<T> GenerationRule(string ruleName, double probability, Func<Property, object?> getResult)
+        => GenerationRule(ruleName, probability, (property, _) => getResult(property));
+
+    /// <summary>
+    /// Adds a generation rule whose result function receives the <see cref="GenerationContext"/>.
+    /// Use <see cref="GenerationContext.Random"/> to keep seeded runs reproducible.
+    /// </summary>
+    public PropertyBuilder<T> GenerationRule(string ruleName, double probability, Func<Property, GenerationContext, object?> getResult)
     {
-        var rule = new GenerationRule(ruleName, probability, getResult);
-        _property.GenerationRules.Add(rule);
+        _property.AddGenerationRule(new GenerationRule(ruleName, probability, getResult));
         return this;
     }
 }

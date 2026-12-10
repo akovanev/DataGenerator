@@ -1,5 +1,8 @@
+using Akov.DataGenerator;
+
 namespace DataGenerator.Demo.Console;
 
+[Generatable]
 public class StudentGroup
 {
     public required string Name { get; set; }
@@ -8,6 +11,7 @@ public class StudentGroup
     public List<Student>? Students { get; set; }
 }
 
+[Generatable]
 public class Student
 {
     public required Guid Id { get; set; }
@@ -24,6 +28,7 @@ public class Student
     public string? Note { get; set; }
 }
 
+[Generatable]
 public class Contact
 {
     public required string Phone { get; set; }
@@ -31,6 +36,7 @@ public class Contact
     public string? IpAddress { get; set; }
 }
 
+[Generatable]
 public class Course
 {
     public required string Name { get; set; }
