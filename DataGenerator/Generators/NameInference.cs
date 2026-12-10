@@ -33,7 +33,8 @@ internal static class NameInference
         Add(new TemplateGenerator("[resource:Cities]"), "city", "town");
         Add(new TemplateGenerator("[resource:Countries]"), "country");
         Add(new TemplateGenerator("[resource:Companies]"), "company", "companyname", "organization", "organisation");
-        Add(new TemplateGenerator("[resource:Addresses]"), "address", "streetaddress");
+        Add(new TemplateGenerator("[resource:Addresses]"), "address", "streetaddress", "fulladdress");
+        Add(new TemplateGenerator("[resource:Streets]"), "street", "streetname");
         return map;
     }
 

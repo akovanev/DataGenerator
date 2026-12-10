@@ -78,9 +78,23 @@ and `edgeCases` to each element.
 | --- | --- |
 | `[number:100-999]` | An integer in the inclusive range. |
 | `[oneof:Europe,America,Africa]` | One of the comma separated options. |
-| `[resource:Name]` | A value from a built-in list: `Addresses`, `Cities`, `Companies`, `Countries`, `Domains`, `Firstnames`, `Lastnames`, `Nouns`, `Verbs`. |
+| `[resource:Name]` | A value from a built-in list, see below. |
 | `[file:path.txt]` | A value from a comma or line separated file. Disabled in the MCP server unless it runs with `--allow-files`. |
 | `[llm:Danish company names]` | A value from an LLM-generated pool. C# only, needs the `Akov.DataGenerator.Ai` package. |
+
+Built-in resources:
+
+| Resource | Content | Example |
+| --- | --- | --- |
+| `Addresses` | 1000 US street addresses; city, state and ZIP code match | `432 Hawk Trail, Rochester, MN 55901` |
+| `Streets` | 324 street names with suffix | `Maple Road` |
+| `Cities` | 352 US cities | `Grand Rapids` |
+| `Countries` | 197 countries, short common names | `North Macedonia` |
+| `Firstnames` | 231 first names from many cultures | `Priya` |
+| `Lastnames` | 150 last names, a few with apostrophes, hyphens or spaces | `O'Brien` |
+| `Companies` | 315 fictional company names, some with a legal suffix | `Bluestone Hospitality` |
+| `Domains` | 119 email provider domains | `gmail.com` |
+| `Nouns`, `Verbs` | Common business nouns and verbs | `invoice`, `accept` |
 
 `[resource:...]`, `[file:...]` and `[llm:...]` accept a length filter suffix: `[resource:Firstnames:3-5]` picks
 only values that are 3 to 5 characters long. Text that is not a known placeholder is kept as it is.
@@ -88,7 +102,7 @@ only values that are 3 to 5 characters long. Text that is not a known placeholde
 ### Name inference
 
 A `string` property with no `template`, `generator` or `oneOf` gets a realistic value when its name is one of:
-Email, Phone, Mobile, Ip, IpAddress, FirstName, LastName, Surname, FullName, City, Country, Company, Address
+Email, Phone, Mobile, Ip, IpAddress, FirstName, LastName, Surname, FullName, City, Country, Company, Address, Street
 (case and underscores are ignored). Other strings are random letters.
 
 ### Edge-case packs

@@ -47,6 +47,7 @@
       <EmbeddedResource Include="Resources\Firstnames.txt" />
       <EmbeddedResource Include="Resources\Lastnames.txt" />
       <EmbeddedResource Include="Resources\Nouns.txt" />
+      <EmbeddedResource Include="Resources\Streets.txt" />
       <EmbeddedResource Include="Resources\Verbs.txt" />
     </ItemGroup>
 

@@ -314,7 +314,7 @@ public class RuleTests
 
         Assert.All(people, p => Assert.Matches(@"^\(\d\d\) \d\d-\d\d$", p.Nickname));
         Assert.All(people, p => Assert.Matches(@"^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$", p.FirstName));
-        Assert.All(people, p => Assert.Matches(@"^[a-z']+[.-][a-z']+@[a-z0-9.-]+$", p.LastName!));
+        Assert.All(people, p => Assert.Matches(@"^[a-z]+[.-][a-z]+@[a-z0-9.-]+$", p.LastName!));
         Assert.All(people, p => Assert.Matches(@"^\+45 \d\d \d\d \d\d \d\d$", p.Untouched));
     }
 

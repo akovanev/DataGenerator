@@ -4,7 +4,8 @@ using System.Reflection;
 namespace Akov.DataGenerator.Templates;
 
 /// <summary>
-/// Serves the word lists embedded in the library: <c>[resource:Firstnames]</c>.
+/// Serves the lists embedded in the library: <c>[resource:Firstnames]</c>. Each list holds one value per line,
+/// so values may contain commas (for example addresses).
 /// </summary>
 public sealed class ResourceValueProvider : ITemplateValueProvider
 {
@@ -15,7 +16,7 @@ public sealed class ResourceValueProvider : ITemplateValueProvider
     /// The names of the embedded resources.
     /// </summary>
     public static IReadOnlyList<string> ResourceNames { get; } =
-        ["Addresses", "Cities", "Companies", "Countries", "Domains", "Firstnames", "Lastnames", "Nouns", "Verbs"];
+        ["Addresses", "Cities", "Companies", "Countries", "Domains", "Firstnames", "Lastnames", "Nouns", "Streets", "Verbs"];
 
     public static ResourceValueProvider Instance { get; } = new();
 
@@ -29,8 +30,15 @@ public sealed class ResourceValueProvider : ITemplateValueProvider
                 ?? throw new InvalidOperationException(
                     $"Resource '{name}' does not exist. Available resources: {string.Join(", ", ResourceNames)}.");
             using var reader = new StreamReader(stream);
-            return SplitValues(reader.ReadToEnd());
+            return SplitLines(reader.ReadToEnd());
         });
+
+    internal static string[] SplitLines(string content)
+        => content
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(v => v.Trim())
+            .Where(v => v.Length > 0)
+            .ToArray();
 
     internal static string[] SplitValues(string content)
         => content

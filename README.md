@@ -40,7 +40,7 @@ Student student = generator.GenerateForType<Student>();
 List<Student> students = generator.GenerateForType<Student>(100);
 ```
 
-Properties without rules still get values. String properties named like `Email`, `Phone`, `FirstName`, `City` or `Company` get realistic ones; set `DataGeneratorOptions.InferFromPropertyNames = false` to turn that off.
+Properties without rules still get values. String properties named like `Email`, `Phone`, `FirstName`, `City`, `Street` or `Company` get realistic ones; set `DataGeneratorOptions.InferFromPropertyNames = false` to turn that off.
 
 ## Reproducible runs
 
@@ -70,10 +70,26 @@ could generate `Note: 137 Jessica Torres Africa`.
 | --- | --- |
 | `[number:100-999]` | An integer in the inclusive range. |
 | `[oneof:a,b,c]` | One of the options. |
-| `[resource:Name]` | A value from a built-in list: Addresses, Cities, Companies, Countries, Domains, Firstnames, Lastnames, Nouns, Verbs. |
+| `[resource:Name]` | A value from a built-in list, see [Built-in resources](#built-in-resources). |
 | `[file:path.txt]` | A value from a comma or line separated file. |
 | `[pool:Name]` | A value from a list registered with `PoolValueProvider`. |
 | `[llm:prompt]` | A value from an LLM-generated pool, see [LLM value pools](#llm-value-pools). |
+
+#### Built-in resources
+
+| Resource | Content | Example |
+| --- | --- | --- |
+| `Addresses` | 1000 US street addresses; city, state and ZIP code match | `432 Hawk Trail, Rochester, MN 55901` |
+| `Streets` | 324 street names with suffix | `Maple Road` |
+| `Cities` | 352 US cities | `Grand Rapids` |
+| `Countries` | 197 countries, short common names | `North Macedonia` |
+| `Firstnames` | 231 first names from many cultures | `Priya` |
+| `Lastnames` | 150 last names, a few with apostrophes, hyphens or spaces | `O'Brien` |
+| `Companies` | 315 fictional company names, some with a legal suffix | `Bluestone Hospitality` |
+| `Domains` | 119 email provider domains | `gmail.com` |
+| `Nouns`, `Verbs` | Common business nouns and verbs | `invoice`, `accept` |
+
+Each resource file holds one value per line. Compose your own values from them, for example `[number:1-9999] [resource:Streets]`.
 
 `resource`, `file`, `pool` and `llm` accept a length filter: `[resource:Firstnames:3-5]` picks only values of 3 to 5 characters.
 
@@ -309,7 +325,7 @@ var generator = new SimpleDataGenerator(scheme, new DataGeneratorOptions
     MaxRecursionDepth = 2,
     AllowFileTemplates = true,
     FileReadConfig = new FileReadConfig(UseCache: true),
-    GeneratorFactory = new MyGeneratorFactory(),   // replace the generator of a type everywhere
+    GeneratorFactory = new MyGeneratorFactory(),   // replace the generator of a type (name inference is applied first)
 });
 ```
 

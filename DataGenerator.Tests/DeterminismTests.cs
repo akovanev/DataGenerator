@@ -111,7 +111,7 @@ public class DeterminismTests
         var addresses = new SimpleDataGenerator(scheme, seed: 42).GenerateForType<Address>(3);
 
         Assert.Equal(
-            "2 extension Lane, Grand Rapids | 53 unit Lane, Orlando | 167 insurance Street, Riverside",
+            "2 extension Lane, Ithaca | 53 unit Lane, Pueblo | 167 insurance Street, Santa Ana",
             string.Join(" | ", addresses.Select(a => $"{a.Number} {a.Street}, {a.City}")));
     }
 
@@ -123,8 +123,8 @@ public class DeterminismTests
 
         for (int i = 0; i < 10; i++)
         {
-            Assert.Equal("constant", custom.GenerateForType<Address>().Street);
-            Assert.NotEqual("constant", plain.GenerateForType<Address>().Street);
+            Assert.Equal("constant", custom.GenerateForType<Measurement>().Text);
+            Assert.NotEqual("constant", plain.GenerateForType<Measurement>().Text);
         }
     }
 

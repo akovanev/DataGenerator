@@ -39,13 +39,27 @@ public class StringGenerator : GeneratorBase<string>
 
 public class EmailGenerator : GeneratorBase<string>
 {
-    private const string DotTemplate = "[resource:Firstnames].[resource:Lastnames]@[resource:Domains]";
-    private const string DashTemplate = "[resource:Firstnames]-[resource:Lastnames]@[resource:Domains]";
-
     public override string CreateRandomValue(Property property, GenerationContext context)
     {
-        string template = context.Random.Next(0, 2) == 1 ? DotTemplate : DashTemplate;
-        return context.CreateFromTemplate(template).Replace(" ", "").ToLowerInvariant();
+        // The random calls are made in a fixed order so that seeded output stays stable.
+        string first = ToLocalPart(context.CreateFromTemplate("[resource:Firstnames]"));
+        string last = ToLocalPart(context.CreateFromTemplate("[resource:Lastnames]"));
+        char delimiter = context.Random.Next(0, 2) == 1 ? '.' : '-';
+        string domain = context.CreateFromTemplate("[resource:Domains]");
+        return $"{first}{delimiter}{last}@{domain}";
+    }
+
+    /// <summary>
+    /// Turns a name into a plain lowercase email part: "O'Brien" becomes "obrien", "José" becomes "jose".
+    /// </summary>
+    protected static string ToLocalPart(string name)
+    {
+        var builder = new StringBuilder(name.Length);
+        foreach (char c in name.Normalize(NormalizationForm.FormD))
+        {
+            if (c < 128 && char.IsLetterOrDigit(c)) builder.Append(char.ToLowerInvariant(c));
+        }
+        return builder.ToString();
     }
 }
 
